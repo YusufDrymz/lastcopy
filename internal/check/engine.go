@@ -51,7 +51,7 @@ func (e *Engine) Run(ctx context.Context, req Request, p *Progress) (*Result, er
 		return nil, err
 	}
 	if len(pl.places) == 0 {
-		return nil, ErrNoPlaces
+		return nil, &NoPlacesError{pl.rejected}
 	}
 	if err := e.store.Prune(ctx); err != nil {
 		return nil, err

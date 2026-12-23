@@ -61,7 +61,7 @@ func (r *run) listPlaces(ctx context.Context) error {
 		r.images = append(r.images, l.images...)
 	}
 	if usable == 0 {
-		return ErrNoPlaces
+		return &NoPlacesError{r.res.Rejected}
 	}
 	return nil
 }

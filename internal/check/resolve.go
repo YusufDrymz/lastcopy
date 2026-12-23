@@ -19,6 +19,13 @@ var (
 	ErrNoPlaces    = errors.New("no usable place to look for copies")
 )
 
+// NoPlacesError carries the reason every single place was turned down.
+type NoPlacesError struct{ Rejected []Rejection }
+
+func (e *NoPlacesError) Error() string { return ErrNoPlaces.Error() }
+
+func (e *NoPlacesError) Is(target error) bool { return target == ErrNoPlaces }
+
 type Engine struct {
 	store    *catalog.Store
 	volumeOf func(string) (volume.Volume, error)
