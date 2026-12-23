@@ -44,7 +44,7 @@ func requireNoLeftovers(t *testing.T, dir string) {
 }
 
 func TestCopyKeepsFoldersAndDates(t *testing.T) {
-	src, dest := t.TempDir(), filepath.Join(t.TempDir(), "rescued")
+	src, dest := t.TempDir(), t.TempDir()
 	it := item(t, src, "2009/tatil/IMG 1.jpg", "pixels")
 	out := run(t, []Item{it}, dest)
 	require.NoError(t, out[0].Err)
@@ -91,7 +91,7 @@ func TestOneBadFileDoesNotStopTheRest(t *testing.T) {
 }
 
 func TestStaysInsideDestination(t *testing.T) {
-	src, dest := t.TempDir(), filepath.Join(t.TempDir(), "in")
+	src, dest := t.TempDir(), t.TempDir()
 	it := item(t, src, "a.txt", "a")
 	it.Rel = "../../escape.txt"
 	out := run(t, []Item{it}, dest)
@@ -101,10 +101,11 @@ func TestStaysInsideDestination(t *testing.T) {
 
 func TestRefusesWhenSpaceIsShort(t *testing.T) {
 	it := item(t, t.TempDir(), "a.txt", "a")
-	dest := filepath.Join(t.TempDir(), "rescued")
+	dest := t.TempDir()
 	err := Run(context.Background(), []Item{it}, dest, 1<<20, &Progress{}, func(int, Outcome) {})
 	require.ErrorIs(t, err, ErrNoSpace)
-	require.NoDirExists(t, dest)
+	entries, _ := os.ReadDir(dest)
+	require.Empty(t, entries)
 }
 
 func TestCancelLeavesNothingHalfDone(t *testing.T) {
@@ -117,4 +118,18 @@ func TestCancelLeavesNothingHalfDone(t *testing.T) {
 	require.Equal(t, 1, n)
 	require.NoFileExists(t, filepath.Join(dest, "b.txt"))
 	requireNoLeftovers(t, dest)
+}
+
+// The destination already has a folder link that leads back to the drive being
+// erased. Following it would "rescue" the file onto that same drive.
+func TestDoesNotFollowLinksOutOfTheDestination(t *testing.T) {
+	src, dest := t.TempDir(), t.TempDir()
+	it := item(t, src, "photos/a.txt", "a")
+	if err := os.Symlink(filepath.Join(src, "photos"), filepath.Join(dest, "photos")); err != nil {
+		t.Skip(err)
+	}
+	out := run(t, []Item{it}, dest)
+	require.Error(t, out[0].Err)
+	entries, _ := os.ReadDir(filepath.Join(src, "photos"))
+	require.Len(t, entries, 1)
 }
