@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width">
+<title>{{.Target.Name}}: {{.Headline}}</title>
+<style>
+body { font: 14px/1.5 system-ui, sans-serif; color: #1d2320; max-width: 860px; margin: 48px auto; padding: 0 24px; }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 32px 0 8px; }
+.sub, footer { color: #5d6762; }
+.verdict { border-left: 6px solid #b3261e; padding: 4px 0 4px 20px; }
+.verdict.safe { border-color: #1f7a4d; }
+.verdict.likely, .verdict.incomplete { border-color: #b26a00; }
+.verdict.nothing { border-color: #8a938e; }
+ul { padding-left: 18px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; border-bottom: 1px solid #1d2320; padding: 6px 12px 6px 0; }
+td { border-bottom: 1px solid #dfe4e1; padding: 5px 12px 5px 0; vertical-align: top; overflow-wrap: anywhere; }
+.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+footer { margin-top: 32px; font-size: 12px; }
+@media print { body { margin: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<header class="verdict {{.Verdict}}">
+<h1>{{.Headline}}</h1>
+<div class="sub">{{.Target.Name}}, {{.Target.Path}}</div>
+</header>
+<p>{{.T.checked}}: {{date .FinishedAt}}, {{len .Files}} {{.T.files}}</p>
+{{if .Reasons}}<ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<h2>{{.T.places}}</h2>
+<ul>{{range .Places}}<li>{{.Name}}{{if .Path}}, {{.Path}}{{end}}{{with .Drive}}, {{$.T.remembered}} {{date .ScannedAt}}{{end}}</li>{{end}}</ul>
+{{if .Rows}}
+<h2>{{.T.missing}}</h2>
+<table>
+<thead><tr><th>{{.T.file}}</th><th class="num">{{.T.size}}</th><th>{{.T.modified}}</th><th>{{.T.note}}</th></tr></thead>
+<tbody>
+{{range .Rows}}<tr><td>{{.Rel}}</td><td class="num">{{bytes .Size}}</td><td>{{date .ModTime}}</td><td>{{.Detail}}{{with .Similar}}{{$.T.smaller}} {{.Path}} ({{.Width}}×{{.Height}}){{end}}</td></tr>
+{{end}}</tbody>
+</table>
+{{if .More}}<p>+{{.More}} {{.T.more}}</p>{{end}}
+{{end}}
+<footer>{{.T.foot}}<br>lastcopy {{.Version}}</footer>
+</body>
+</html>
