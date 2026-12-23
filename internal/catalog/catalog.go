@@ -18,7 +18,7 @@ import (
 )
 
 // HashTTL bounds how long a hash stands in for reading the file again.
-const HashTTL = 7 * 24 * time.Hour
+const HashTTL = 24 * time.Hour
 
 var ErrNotFound = errors.New("drive not found in catalog")
 
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS hashes (
 	path      TEXT NOT NULL,
 	size      INTEGER NOT NULL,
 	mtime     INTEGER NOT NULL,
-	inode     INTEGER NOT NULL,
+	changed   INTEGER NOT NULL,
 	sum       BLOB NOT NULL,
 	read_at   INTEGER NOT NULL,
 	PRIMARY KEY (volume_id, path)

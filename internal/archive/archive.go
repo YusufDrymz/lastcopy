@@ -108,9 +108,9 @@ func WalkTar(ctx context.Context, path string, visit func(e Entry, r io.Reader) 
 	}
 	defer f.Close()
 
-	var r io.Reader = f
+	var r io.Reader = &reader{ctx, f}
 	if !strings.HasSuffix(strings.ToLower(path), ".tar") {
-		gz, err := gzip.NewReader(f)
+		gz, err := gzip.NewReader(r)
 		if err != nil {
 			return fmt.Errorf("gzip: %w", err)
 		}
@@ -137,4 +137,17 @@ func WalkTar(ctx context.Context, path string, visit func(e Entry, r io.Reader) 
 			return err
 		}
 	}
+}
+
+// reader lets a cancel through while a huge entry is being skipped.
+type reader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r *reader) Read(b []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(b)
 }

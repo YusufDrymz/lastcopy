@@ -65,7 +65,7 @@ func TestCachedHashOnlyMatchesTheSameFileState(t *testing.T) {
 	ctx, s := context.Background(), open(t)
 	now := time.Unix(1_700_000_000, 0)
 	s.now = func() time.Time { return now }
-	k := Key{VolumeID: "v", Path: "p", Size: 10, ModTime: time.Unix(5, 6), Inode: 1 << 63}
+	k := Key{VolumeID: "v", Path: "p", Size: 10, ModTime: time.Unix(5, 6), Changed: 7}
 	require.NoError(t, s.CacheHash(ctx, k, hash.Sum{9}))
 
 	hit := func(k Key) bool {
@@ -78,10 +78,11 @@ func TestCachedHashOnlyMatchesTheSameFileState(t *testing.T) {
 	}
 	require.True(t, hit(k))
 	for name, change := range map[string]func(*Key){
-		"size":   func(k *Key) { k.Size++ },
-		"mtime":  func(k *Key) { k.ModTime = k.ModTime.Add(1) },
-		"inode":  func(k *Key) { k.Inode++ },
-		"volume": func(k *Key) { k.VolumeID = "" },
+		"size":     func(k *Key) { k.Size++ },
+		"mtime":    func(k *Key) { k.ModTime = k.ModTime.Add(1) },
+		"ctime":    func(k *Key) { k.Changed++ },
+		"no ctime": func(k *Key) { k.Changed = 0 },
+		"volume":   func(k *Key) { k.VolumeID = "" },
 	} {
 		other := k
 		change(&other)

@@ -75,8 +75,10 @@ func (l *listing) live(ctx context.Context) error {
 		}
 	}
 	list, err := scan.Walk(ctx, l.place.Path, scan.Options{
-		Exclude: l.run.plan.info,
-		OnFile:  l.count,
+		Volume:    l.place.Path == l.place.vol.Mount,
+		SkipTrash: true,
+		Exclude:   l.run.plan.info,
+		OnFile:    l.count,
 		Keep: func(size int64, name string) bool {
 			return l.wants(size) || l.opens(name) || l.isImage(size, name)
 		},
@@ -87,7 +89,7 @@ func (l *listing) live(ctx context.Context) error {
 	l.place.Issues = list.Issues
 	for _, f := range list.Files {
 		l.add(&found{content: content{
-			disk: l.run.disks[l.n], path: f.Path, size: f.Size, mod: f.ModTime, inode: f.Inode,
+			disk: l.run.disks[l.n], path: f.Path, size: f.Size, mod: f.ModTime,
 		}, place: l.n})
 		if l.opens(f.Path) {
 			if err := l.archive(ctx, f.Path); err != nil {
@@ -155,6 +157,10 @@ func (l *listing) archive(ctx context.Context, p string) error {
 }
 
 func (l *listing) zip(p string) error {
+	holder, err := stampOf(p)
+	if err != nil {
+		return err
+	}
 	entries, skipped, err := archive.ListZip(p, func(size int64, name string) bool {
 		return l.wants(size) || l.isImage(size, name)
 	})
@@ -165,7 +171,7 @@ func (l *listing) zip(p string) error {
 		l.run.p.seen.Add(1)
 		l.add(&found{content: content{
 			disk: l.run.disks[l.n], path: p, size: e.Size, mod: e.ModTime, entry: e.Open,
-		}, place: l.n, inner: e.Name})
+		}, place: l.n, inner: e.Name, holder: holder})
 	}
 	if skipped > 0 {
 		l.place.Issues = append(l.place.Issues, scan.Issue{Path: p, Reason: scan.Unsupported, Detail: "encrypted or unusual entries"})
@@ -179,6 +185,10 @@ func (l *listing) tar(ctx context.Context, p string) error {
 		return err
 	}
 	defer d.release()
+	holder, err := stampOf(p)
+	if err != nil {
+		return err
+	}
 	return archive.WalkTar(ctx, p, func(e archive.Entry, r io.Reader) error {
 		l.run.p.seen.Add(1)
 		if !l.wants(e.Size) {
@@ -190,7 +200,7 @@ func (l *listing) tar(ctx context.Context, p string) error {
 		}
 		l.found = append(l.found, &found{
 			content: content{disk: d, path: p, size: e.Size, mod: e.ModTime},
-			place:   l.n, inner: e.Name, head: &head, sum: &sum,
+			place:   l.n, inner: e.Name, holder: holder, head: &head, sum: &sum,
 		})
 		return nil
 	})

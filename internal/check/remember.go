@@ -21,7 +21,7 @@ func (e *Engine) Remember(ctx context.Context, path, name string, p *Progress) (
 		return catalog.Drive{}, err
 	}
 	var bytes int64
-	list, err := scan.Walk(ctx, t.Path, scan.Options{OnFile: func(size int64) {
+	list, err := scan.Walk(ctx, t.Path, scan.Options{Volume: t.Whole, SkipTrash: true, OnFile: func(size int64) {
 		p.files.Add(1)
 		bytes += size
 	}})
@@ -42,7 +42,7 @@ func (e *Engine) Remember(ctx context.Context, path, name string, p *Progress) (
 			continue
 		}
 		eg.Go(func() error {
-			c := &content{disk: d, path: f.Path, size: f.Size, mod: f.ModTime, inode: f.Inode}
+			c := &content{disk: d, path: f.Path, size: f.Size, mod: f.ModTime}
 			head, sum, err := e.both(reading, c, p)
 			if reading.Err() != nil {
 				return reading.Err()

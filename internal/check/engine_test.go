@@ -24,7 +24,7 @@ func TestSafeWhenEverythingExistsElsewhere(t *testing.T) {
 
 	res := w.run(Request{Source: old, Places: []string{mac}})
 	require.Equal(t, Safe, res.Verdict)
-	require.Empty(t, res.Reasons)
+	require.Equal(t, []string{"empty"}, codes(res))
 	require.Equal(t, Empty, statusOf(t, res, "empty.txt"))
 	f := fileOf(t, res, "a/photo.jpg")
 	require.Equal(t, Copied, f.Status)

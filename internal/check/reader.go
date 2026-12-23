@@ -49,7 +49,6 @@ type content struct {
 	path  string
 	size  int64
 	mod   time.Time
-	inode uint64
 	entry func() (io.ReadCloser, error) // set for archive entries
 }
 
@@ -89,6 +88,10 @@ func (c *content) head(ctx context.Context) (hash.Sum, error) {
 		return hash.Sum{}, err
 	}
 	defer r.Close()
+	if c.size <= hash.HeadSize {
+		// Same bytes, but Full also insists that nothing follows them.
+		return hash.Full(ctx, r, c.size, nil)
+	}
 	return hash.Head(r, c.size)
 }
 
@@ -103,39 +106,42 @@ func (e *Engine) full(ctx context.Context, c *content, p *Progress) (hash.Sum, e
 	var read int64
 	defer func() { p.done.Add(c.size - read) }()
 
-	if sum, ok, err := e.store.CachedHash(ctx, c.key()); err != nil {
-		return sum, err
-	} else if ok {
-		return sum, nil
-	}
-	p.working(c.path)
 	r, err := c.open()
 	if err != nil {
 		return hash.Sum{}, err
 	}
 	defer r.Close()
+	f, _ := r.(*os.File)
+	key := c.key(f)
+	if sum, ok, err := e.store.CachedHash(ctx, key); err != nil {
+		return sum, err
+	} else if ok {
+		p.reused.Add(1)
+		return sum, nil
+	}
+
+	p.working(c.path)
 	sum, err := hash.Full(ctx, r, c.size, func(n int) {
 		read += int64(n)
 		p.done.Add(int64(n))
 	})
-	if err != nil {
+	if err != nil || f == nil {
 		return sum, err
 	}
-	if f, ok := r.(*os.File); ok {
-		if err := c.unchanged(f); err != nil {
-			return sum, err
-		}
+	if err := c.unchanged(f); err != nil {
+		return sum, err
 	}
-	return sum, e.store.CacheHash(ctx, c.key(), sum)
+	return sum, e.store.CacheHash(ctx, key, sum)
 }
 
-func (c *content) key() catalog.Key {
-	if c.entry != nil {
+// key is empty, and so never cached, for archive entries.
+func (c *content) key(f *os.File) catalog.Key {
+	if f == nil {
 		return catalog.Key{}
 	}
 	return catalog.Key{
 		VolumeID: c.disk.vol.ID, Path: volumePath(c.disk.vol, c.path),
-		Size: c.size, ModTime: c.mod, Inode: c.inode,
+		Size: c.size, ModTime: c.mod, Changed: changeTime(f),
 	}
 }
 

@@ -30,6 +30,7 @@ type Snapshot struct {
 type Progress struct {
 	files, seen, done, total atomic.Int64
 	onlyHere, onlyHereBytes  atomic.Int64
+	reused                   atomic.Int64 // hashes taken from an earlier run
 
 	mu      sync.Mutex
 	phase   Phase

@@ -100,7 +100,7 @@ func (e *Engine) target(source string) (Target, fs.FileInfo, error) {
 		return Target{}, nil, err
 	}
 	t := Target{Path: path, Name: filepath.Base(path), Volume: vol}
-	if mount, err := os.Stat(vol.Mount); err == nil && os.SameFile(info, mount) {
+	if mount, err := os.Stat(vol.Mount); err == nil && os.SameFile(info, mount) && !vol.Partial {
 		t.Whole = true
 		t.Name = vol.Name
 	}

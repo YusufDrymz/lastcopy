@@ -2,6 +2,7 @@ package check
 
 import (
 	"context"
+	"crypto/rand"
 	"runtime"
 	"sync"
 	"time"
@@ -36,12 +37,25 @@ type found struct {
 	content
 	place   int
 	inner   string
+	holder  fileStamp // the archive, for entries inside one
 	head    *hash.Sum
 	sum     *hash.Sum // known up front for remembered drives and tar entries
 	offline bool
 }
 
-func (f *found) copy() *Copy { return &Copy{Place: f.place, Path: f.path, Inner: f.inner} }
+// fileStamp is how a file looks from the outside.
+type fileStamp struct {
+	size int64
+	mod  time.Time
+}
+
+func (f *found) copy() *Copy {
+	at := fileStamp{f.size, f.mod}
+	if f.inner != "" {
+		at = f.holder
+	}
+	return &Copy{Place: f.place, Path: f.path, Inner: f.inner, size: at.size, mod: at.mod}
+}
 
 func (e *Engine) Run(ctx context.Context, req Request, p *Progress) (*Result, error) {
 	started := time.Now()
@@ -60,7 +74,7 @@ func (e *Engine) Run(ctx context.Context, req Request, p *Progress) (*Result, er
 		Engine: e, req: req, plan: pl, p: p,
 		res: &Result{
 			Target: pl.target, Places: pl.places, Rejected: pl.rejected,
-			Quick: req.Quick, StartedAt: started,
+			ID: rand.Text(), Quick: req.Quick, StartedAt: started,
 		},
 		source: newDisk(pl.target.Volume),
 		wanted: map[int64][]int{}, found: map[int64][]*found{},
@@ -79,6 +93,10 @@ func (e *Engine) Run(ctx context.Context, req Request, p *Progress) (*Result, er
 			return nil, err
 		}
 	}
+	r.res.Reused = p.reused.Load()
+	if err := r.lastLook(ctx); err != nil {
+		return nil, err
+	}
 	r.res.FinishedAt = time.Now()
 	r.res.Judge()
 	p.start(Done, 0)
@@ -87,17 +105,18 @@ func (e *Engine) Run(ctx context.Context, req Request, p *Progress) (*Result, er
 
 func (r *run) listSource(ctx context.Context) error {
 	list, err := scan.Walk(ctx, r.plan.target.Path, scan.Options{
+		Volume: r.plan.target.Whole,
 		OnFile: func(int64) { r.p.files.Add(1) },
 	})
 	if err != nil {
 		return err
 	}
-	r.res.Issues, r.res.Links, r.res.Ignored = list.Issues, list.Links, list.Ignored
+	r.res.Issues, r.res.Links, r.res.Forks, r.res.Ignored = list.Issues, list.Links, list.Forks, list.Ignored
 	r.res.Files = make([]File, len(list.Files))
 	for i, f := range list.Files {
 		r.res.Files[i] = File{
 			Rel: f.Rel, Size: f.Size, ModTime: f.ModTime, Kind: KindOf(f.Rel),
-			path: f.Path, inode: f.Inode,
+			path: f.Path,
 		}
 		if f.Size == 0 {
 			r.res.Files[i].Status = Empty
@@ -110,7 +129,7 @@ func (r *run) listSource(ctx context.Context) error {
 
 func (r *run) contentOf(i int) *content {
 	f := &r.res.Files[i]
-	return &content{disk: r.source, path: f.path, size: f.Size, mod: f.ModTime, inode: f.inode}
+	return &content{disk: r.source, path: f.path, size: f.Size, mod: f.ModTime}
 }
 
 func (r *run) compare(ctx context.Context) error {

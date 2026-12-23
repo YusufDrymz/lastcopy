@@ -25,9 +25,9 @@ func TestRescueTurnsNotSafeIntoSafe(t *testing.T) {
 			only = append(only, i)
 		}
 	}
-	place, out, err := w.engine.Rescue(context.Background(), res, only, mac, &rescue.Progress{})
+	out, err := w.engine.Rescue(context.Background(), res, only, mac, &rescue.Progress{})
 	require.NoError(t, err)
-	res.ApplyRescue(place, out)
+	res.ApplyRescue(out)
 	require.Equal(t, Safe, res.Verdict)
 	require.Equal(t, filepath.Join(mac, "Old- 2009 (rescued)", "a", "only.bin"), fileOf(t, res, "a/only.bin").Copy.Path)
 
@@ -45,7 +45,7 @@ func TestRescueRefusesTheDiskBeingErased(t *testing.T) {
 	for dest, want := range map[string]RejectReason{
 		twin: OnSameDisk, filepath.Join(old, "a"): InsideSource, filepath.Join(mac, "missing"): NoAccess,
 	} {
-		_, _, err := w.engine.Rescue(context.Background(), res, []int{0}, dest, &rescue.Progress{})
+		_, err := w.engine.Rescue(context.Background(), res, []int{0}, dest, &rescue.Progress{})
 		var de *DestinationError
 		require.ErrorAs(t, err, &de)
 		require.Equal(t, want, de.Rejection.Reason)

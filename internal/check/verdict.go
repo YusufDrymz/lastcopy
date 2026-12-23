@@ -1,5 +1,7 @@
 package check
 
+import "github.com/YusufDrymz/lastcopy/internal/scan"
+
 type Verdict string
 
 const (
@@ -21,20 +23,35 @@ type Reason struct {
 }
 
 // Judge derives counts, verdict and reasons from the file list. It is called
-// again after files have been rescued.
+// again after files have been rescued. Safe is what remains when nothing
+// speaks against it, so anything it does not recognise has to speak against it.
 func (r *Result) Judge() {
 	counts := map[Status]Count{}
-	unsure, sameDisk := map[int]Count{}, map[int]Count{}
-	offline := map[int]Count{}
+	offline, unsure, sameDisk := map[int]Count{}, map[int]Count{}, map[int]Count{}
+	undecided := 0
 	for i := range r.Files {
 		f := &r.Files[i]
 		counts[f.Status] = counts[f.Status].add(f.Size)
-		if f.Copy == nil || f.Copy.Place >= len(r.Places) {
+		switch f.Status {
+		case OnlyHere, Unverified:
+			continue
+		case Empty:
+			if f.Size != 0 {
+				undecided++
+			}
+			continue
+		case Copied, OfflineCopy, LikelyCopy:
+		default:
+			undecided++
+			continue
+		}
+		if f.Copy == nil || f.Copy.Place < 0 || f.Copy.Place >= len(r.Places) {
+			undecided++
 			continue
 		}
 		n := f.Copy.Place
 		switch p := r.Places[n]; {
-		case f.Status == OfflineCopy:
+		case p.Drive != nil:
 			offline[n] = offline[n].add(f.Size)
 		case p.Unsure:
 			unsure[n] = unsure[n].add(f.Size)
@@ -52,20 +69,23 @@ func (r *Result) Judge() {
 	}
 	add("only_here", true, counts[OnlyHere])
 	add("unverified", true, counts[Unverified])
-	add("not_examined", true, Count{Files: len(r.Issues)})
+	add("not_examined", true, Count{Files: len(r.Issues) + undecided})
 	add("quick", true, counts[LikelyCopy])
 	for n, p := range r.Places {
 		add("offline", true, offline[n], p.Name)
 		add("unsure_disk", true, unsure[n], p.Name)
 		add("same_disk", false, sameDisk[n], p.Name)
 	}
-	add("trash", false, Count{Files: r.Ignored["Trash"] + r.Ignored["Recycle Bin"]})
+	add("trash", false, Count{Files: r.Ignored[scan.Trash] + r.Ignored[scan.RecycleBin]})
+	add("empty", false, counts[Empty])
+	add("forks", false, Count{Files: r.Forks})
 	add("links", false, Count{Files: r.Links})
+	add("reused", false, Count{Files: int(r.Reused)})
 
 	switch {
 	case counts[OnlyHere].Files > 0:
 		r.Verdict = NotSafe
-	case counts[Unverified].Files > 0 || len(r.Issues) > 0:
+	case counts[Unverified].Files > 0 || len(r.Issues) > 0 || undecided > 0:
 		r.Verdict = Incomplete
 	case len(r.Files) == 0:
 		r.Verdict = Nothing

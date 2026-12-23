@@ -39,8 +39,7 @@ type File struct {
 	Similar *Similar  `json:"similar,omitempty"`
 	Detail  string    `json:"detail,omitempty"`
 
-	path  string
-	inode uint64
+	path string
 }
 
 // Path is the absolute location on the drive being checked.
@@ -50,6 +49,10 @@ type Copy struct {
 	Place int    `json:"place"` // index into Result.Places
 	Path  string `json:"path"`
 	Inner string `json:"inner,omitempty"` // name inside an archive
+
+	// How the file that holds the copy looked when it was read.
+	size int64
+	mod  time.Time
 }
 
 // Similar is a lookalike photo. It never counts as a copy.
@@ -105,12 +108,15 @@ type Count struct {
 }
 
 type Result struct {
+	ID         string           `json:"id"`
 	Target     Target           `json:"target"`
 	Places     []Place          `json:"places"`
 	Rejected   []Rejection      `json:"rejected"`
 	Files      []File           `json:"-"`
 	Issues     []scan.Issue     `json:"issues"`
 	Links      int              `json:"links"`
+	Forks      int              `json:"forks"`  // files with a Mac resource fork
+	Reused     int64            `json:"reused"` // hashes taken from an earlier run
 	Ignored    map[string]int   `json:"ignored"`
 	Counts     map[Status]Count `json:"counts"`
 	Verdict    Verdict          `json:"verdict"`
