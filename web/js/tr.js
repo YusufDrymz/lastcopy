@@ -52,13 +52,14 @@ export default {
   "work.cancel": "Durdur",
   "work.sofar": "Şimdiye kadar {n} dosya ({size}) sadece bu diskte",
   "work.sofar.none": "Şimdiye kadar sadece bu diskte olan dosya yok",
-  "work.keep": "İstediğin an durdurabilirsin. Bir hafta içinde dönersen okunan dosyalar yeniden okunmaz.",
+  "work.keep": "İstediğin an durdurabilirsin. Bir gün içinde dönersen okunan dosyalar yeniden okunmaz.",
   "work.cancelled": "Durduruldu.",
   "time.seconds": "{n} sn",
   "time.minutes": "{n} dk",
   "time.hours": "{n} sa {m} dk",
 
   "verdict.safe": "Silmek güvenli",
+  "verdict.safe.folder": "Bu klasörü silmek güvenli",
   "verdict.safe.what": "{name} üzerindeki {n} dosyanın hepsi baştan sona okundu ve başka bir yerde bulundu.",
   "verdict.likely": "Muhtemelen güvenli, doğrulanmadı",
   "verdict.likely.what": "{name} üzerindeki her dosyanın bilinen bir kopyası var ama hepsi bugün doğrulanamadı.",
@@ -76,7 +77,10 @@ export default {
   "reason.offline": "{n} dosyanın ({size}) bilinen tek kopyası {name} diskinde. Doğrulamak için o diski takıp yerlere ekle.",
   "reason.unsure_disk": "{n} dosya ({size}) {name} üzerinde, ama orası bu diskle aynı donanımda olabilir.",
   "reason.same_disk": "{n} dosyanın ({size}) kopyası aynı fiziksel diskte ({name}). Bu klasörü silmek için sorun değil, diski silmek için yetmez.",
-  "reason.trash": "Diskteki çöp kutusu kontrol edilmedi.",
+  "reason.trash": "Diskin çöp kutusundaki {n} dosya kontrol edilmedi.",
+  "reason.empty": "{n} boş dosya hesaba katılmadı.",
+  "reason.forks": "{n} dosyanın ayrıca Mac resource fork'u var, bu kısım karşılaştırılmadı.",
+  "reason.reused": "{n} dosya yeniden okunmadı, çünkü son 24 saatte okundu ve değişmedi.",
   "reason.links": "{n} sembolik bağlantı atlandı.",
 
   "status.only_here": "Sadece burada",
@@ -126,6 +130,8 @@ export default {
   "issue.unreadable": "Okunamadı",
   "issue.online_only": "Sadece bulutta, bu diskte değil",
   "issue.other_volume": "Buraya başka bir disk bağlı",
+  "issue.changed": "Kontrol sırasında değişti, yeniden çalıştır",
+  "issue.resource_fork": "İçeriğini resource fork'ta tutan eski Mac dosyası",
   "issue.unsupported": "lastcopy'nin okuyabildiği bir dosya türü değil",
 
   "drives.title": "Hatırlanan diskler",
@@ -151,5 +157,6 @@ export default {
   "error.dest_inside_source": "Orası silmek istediğin diskin içinde. Başka bir yer seç.",
   "error.dest_no_access": "Bu klasör açılamadı.",
   "error.nothing_to_rescue": "Kopyalanacak dosya kalmadı.",
+  "error.stale": "Bu liste önceki bir kontrolden kalma. Sayfayı yenile.",
   "error.failed": "Olmadı: {detail}",
 };

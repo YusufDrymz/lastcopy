@@ -18,8 +18,6 @@ import (
 	"github.com/YusufDrymz/lastcopy/internal/check"
 )
 
-const cookie = "lastcopy"
-
 type Server struct {
 	store   *catalog.Store
 	engine  *check.Engine
@@ -38,9 +36,10 @@ func New(store *catalog.Store, assets fs.FS, version string, quit func()) *Serve
 	}
 }
 
-// URL is the address to open once. It trades the token for a cookie.
+// URL is where the app lives. The secret is part of the path and not a cookie,
+// because browsers send cookies to every port on this machine.
 func (s *Server) URL(addr net.Addr) string {
-	return "http://" + addr.String() + "/?key=" + s.token
+	return "http://" + addr.String() + "/" + s.token + "/"
 }
 
 func (s *Server) Handler() http.Handler {
@@ -87,14 +86,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		if key := r.URL.Query().Get("key"); r.URL.Path == "/" && s.valid(key) {
-			http.SetCookie(w, &http.Cookie{
-				Name: cookie, Value: s.token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode,
-			})
-			http.Redirect(w, r, "/", http.StatusSeeOther)
-			return
-		}
-		if c, err := r.Cookie(cookie); err != nil || !s.valid(c.Value) {
+		token, _, found := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		if !found || subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) != 1 {
 			http.Error(w, "Open lastcopy again from the terminal to get a fresh link.", http.StatusUnauthorized)
 			return
 		}
@@ -102,12 +95,8 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
-		next.ServeHTTP(w, r)
+		http.StripPrefix("/"+s.token, next).ServeHTTP(w, r)
 	})
-}
-
-func (s *Server) valid(token string) bool {
-	return subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) == 1
 }
 
 func loopback(hostport string) bool {
@@ -130,21 +119,26 @@ type apiError struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-func reply(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		log.Printf("write response: %v", err)
-	}
-}
+func reply(w http.ResponseWriter, v any) { send(w, http.StatusOK, v) }
 
 func fail(w http.ResponseWriter, status int, code string, err error) {
 	e := apiError{Code: code}
 	if err != nil {
 		e.Detail = err.Error()
 	}
+	send(w, status, e)
+}
+
+func send(w http.ResponseWriter, status int, v any) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		log.Printf("encode response: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(e); err != nil {
+	if _, err := w.Write(body); err != nil {
 		log.Printf("write response: %v", err)
 	}
 }

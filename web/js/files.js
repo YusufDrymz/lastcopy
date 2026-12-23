@@ -148,7 +148,7 @@ export async function filesPanel(root, { result, kinds, rescue, home }) {
     return h("li", {}, h("figure", { class: "shot sheet" },
       h("button", { class: "open", type: "button", title: f.rel, onclick: () => show(f, "source") },
         h("span", { class: "pic" }, h("span", {}, ext),
-          f.thumb && h("img", { src: `/api/thumb/${f.i}`, loading: "lazy", alt: name, onerror: (e) => e.target.remove() }))),
+          f.thumb && h("img", { src: `api/thumb/${f.i}`, loading: "lazy", alt: name, onerror: (e) => e.target.remove() }))),
       tick(f),
       h("figcaption", {},
         h("div", { class: "clip" }, name),

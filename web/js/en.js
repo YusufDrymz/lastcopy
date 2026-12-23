@@ -52,13 +52,14 @@ export default {
   "work.cancel": "Stop",
   "work.sofar": { one: "{n} file ({size}) is only on this drive so far", other: "{n} files ({size}) are only on this drive so far" },
   "work.sofar.none": "Nothing is only on this drive so far",
-  "work.keep": "You can stop at any time. Files read so far are not read again if you come back within a week.",
+  "work.keep": "You can stop at any time. Files read so far are not read again if you come back within a day.",
   "work.cancelled": "Stopped.",
   "time.seconds": "{n} s",
   "time.minutes": "{n} min",
   "time.hours": "{n} h {m} min",
 
   "verdict.safe": "Safe to erase",
+  "verdict.safe.folder": "Safe to delete this folder",
   "verdict.safe.what": "All {n} files on {name} were read in full and found somewhere else.",
   "verdict.likely": "Probably safe, not confirmed",
   "verdict.likely.what": "Every file on {name} has a known copy, but not all of them could be confirmed today.",
@@ -76,7 +77,10 @@ export default {
   "reason.offline": "{n} files ({size}) have their only known copy on {name}. Plug it in and add it as a place to confirm.",
   "reason.unsure_disk": "{n} files ({size}) are on {name}, which may share hardware with this drive.",
   "reason.same_disk": "{n} files ({size}) have their copy on the same physical disk ({name}). Fine for deleting this folder, not for erasing the disk.",
-  "reason.trash": "The trash on the drive was not checked.",
+  "reason.trash": { one: "{n} file in the drive's trash was not checked.", other: "{n} files in the drive's trash were not checked." },
+  "reason.empty": { one: "{n} empty file was left out.", other: "{n} empty files were left out." },
+  "reason.forks": { one: "{n} file also has a Mac resource fork, which was not compared.", other: "{n} files also have a Mac resource fork, which was not compared." },
+  "reason.reused": { one: "{n} file was not read again because it was read in the last 24 hours and has not changed.", other: "{n} files were not read again because they were read in the last 24 hours and have not changed." },
   "reason.links": { one: "{n} symbolic link was skipped.", other: "{n} symbolic links were skipped." },
 
   "status.only_here": "Only here",
@@ -126,6 +130,8 @@ export default {
   "issue.unreadable": "Could not be read",
   "issue.online_only": "Only in the cloud, not on this disk",
   "issue.other_volume": "Another volume is mounted here",
+  "issue.changed": "Changed during the check, run it again",
+  "issue.resource_fork": "Old Mac file that keeps its content in a resource fork",
   "issue.unsupported": "Not a kind of file lastcopy can read",
 
   "drives.title": "Remembered drives",
@@ -151,5 +157,6 @@ export default {
   "error.dest_inside_source": "That is on the drive you want to erase. Pick another one.",
   "error.dest_no_access": "That folder could not be opened.",
   "error.nothing_to_rescue": "There is nothing left to copy.",
+  "error.stale": "This list is from an earlier check. Reload the page.",
   "error.failed": "That did not work: {detail}",
 };

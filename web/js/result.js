@@ -23,7 +23,7 @@ export async function resultView(root, { go, home }) {
     const dest = await pick({ title: t("result.rescue.pick"), start: home });
     if (!dest) return;
     try {
-      await api.rescue(dest, files);
+      await api.rescue(result.id, dest, files);
       go("#/progress");
     } catch (err) {
       toast(explain(err));
@@ -41,7 +41,7 @@ export async function resultView(root, { go, home }) {
   const main = only.files > 0 ? "" : " main";
   fill(root,
     h("section", { class: `verdict sheet tone-${result.verdict}` },
-      h("h1", {}, t(`verdict.${result.verdict}`)),
+      h("h1", {}, t(result.verdict === "safe" && !result.target.whole ? "verdict.safe.folder" : `verdict.${result.verdict}`)),
       h("p", { class: "what" }, t(`verdict.${result.verdict}.what`, {
         name: result.target.name, n: result.verdict === "not_safe" ? only.files : all.files, size: bytes(only.bytes),
       })),
@@ -49,8 +49,8 @@ export async function resultView(root, { go, home }) {
       reasons(result),
       h("div", { class: "row actions" },
         only.files > 0 && h("button", { class: "btn main", type: "button", onclick: () => rescue([]) }, t("result.rescue", { n: only.files })),
-        h("a", { class: "btn", href: `/api/report.html?lang=${getLang()}`, download: "" }, t("result.report")),
-        h("a", { class: "btn", href: "/api/report.csv", download: "" }, t("result.csv")),
+        h("a", { class: "btn", href: `api/report.html?lang=${getLang()}`, download: "" }, t("result.report")),
+        h("a", { class: "btn", href: "api/report.csv", download: "" }, t("result.csv")),
         h("a", { class: `btn${main}`, href: "#/" }, t("result.again")))),
     h("p", { class: "quiet", style: "margin-top:14px" }, t("result.when", {
       n: all.files, date: date(result.finishedAt), time: duration((new Date(result.finishedAt) - new Date(result.startedAt)) / 1000),

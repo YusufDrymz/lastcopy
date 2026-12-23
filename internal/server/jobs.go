@@ -11,7 +11,10 @@ import (
 	"github.com/YusufDrymz/lastcopy/internal/rescue"
 )
 
-var errBusy = errors.New("another job is running")
+var (
+	errBusy  = errors.New("another job is running")
+	errStale = errors.New("a newer check has replaced this one")
+)
 
 // jobs runs one thing at a time: two scans would only fight over the same
 // drives. It also guards the last result.
@@ -117,6 +120,8 @@ func errorCode(err error) string {
 		return "system_drive"
 	case errors.Is(err, check.ErrNoPlaces):
 		return "no_places"
+	case errors.Is(err, errStale):
+		return "stale"
 	case errors.Is(err, rescue.ErrNoSpace):
 		return "no_space"
 	}
@@ -194,8 +199,9 @@ func (s *Server) remember(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) rescue(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Dest  string `json:"dest"`
-		Files []int  `json:"files"` // empty means everything that exists only here
+		Result string `json:"result"`
+		Dest   string `json:"dest"`
+		Files  []int  `json:"files"` // empty means everything that exists only here
 	}
 	if !decode(w, r, &req) {
 		return
@@ -207,6 +213,11 @@ func (s *Server) rescue(w http.ResponseWriter, r *http.Request) {
 		files = rescuable(res, req.Files)
 	}
 	s.jobs.mu.RUnlock()
+	// File numbers from an older tab would point at other files here.
+	if res == nil || res.ID != req.Result {
+		fail(w, http.StatusConflict, "stale", nil)
+		return
+	}
 	if len(files) == 0 {
 		fail(w, http.StatusUnprocessableEntity, "nothing_to_rescue", nil)
 		return
@@ -217,15 +228,23 @@ func (s *Server) rescue(w http.ResponseWriter, r *http.Request) {
 	}
 	p := &rescue.Progress{}
 	accepted(w, s.jobs.start(&job{kind: "rescue", name: res.Target.Name, rescue: p}, func(ctx context.Context) error {
-		place, out, err := s.engine.Rescue(ctx, res, files, req.Dest, p)
-		// Files copied before a cancel are verified and count.
-		if len(out) > 0 {
+		if !s.current(res) {
+			return errStale
+		}
+		out, err := s.engine.Rescue(ctx, res, files, req.Dest, p)
+		if out != nil {
 			s.jobs.mu.Lock()
-			res.ApplyRescue(place, out)
+			res.ApplyRescue(out)
 			s.jobs.mu.Unlock()
 		}
 		return err
 	}))
+}
+
+func (s *Server) current(res *check.Result) bool {
+	s.jobs.mu.RLock()
+	defer s.jobs.mu.RUnlock()
+	return s.jobs.result == res
 }
 
 func rescuable(res *check.Result, wanted []int) []int {

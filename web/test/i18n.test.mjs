@@ -25,9 +25,10 @@ test("every code the server can send has a text", () => {
   for (const key of ["verdict.safe", "verdict.likely", "verdict.not_safe", "verdict.incomplete", "verdict.nothing"]) {
     assert.ok(key in en && `${key}.what` in en, key);
   }
-  for (const code of ["only_here", "unverified", "not_examined", "quick", "offline", "unsure_disk", "same_disk", "trash", "links"]) {
+  for (const code of ["only_here", "unverified", "not_examined", "quick", "offline", "unsure_disk", "same_disk", "trash", "links", "empty", "forks", "reused"]) {
     assert.ok(`reason.${code}` in en, code);
   }
+  for (const code of ["unreadable", "online_only", "other_volume", "unsupported", "changed", "resource_fork"]) assert.ok(`issue.${code}` in en, code);
   for (const code of ["same_disk", "inside_source", "same_drive", "no_access"]) assert.ok(`reject.${code}` in en, code);
 });
 

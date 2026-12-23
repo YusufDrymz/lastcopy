@@ -1,7 +1,9 @@
 package server
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -21,20 +23,30 @@ type fileView struct {
 	Thumb bool `json:"thumb"`
 }
 
-// withResult holds the read lock for as long as use runs, so a rescue cannot
-// change files under a reader.
-func (s *Server) withResult(w http.ResponseWriter, use func(*check.Result)) {
+// withResult answers with what use returns. The answer is encoded while the
+// lock is held, so a rescue cannot change files under it, and sent after, so a
+// slow reader cannot hold up a rescue.
+func (s *Server) withResult(w http.ResponseWriter, use func(*check.Result) any) {
 	s.jobs.mu.RLock()
-	defer s.jobs.mu.RUnlock()
-	if s.jobs.result == nil {
-		fail(w, http.StatusNotFound, "no_result", nil)
-		return
+	res := s.jobs.result
+	var body json.RawMessage
+	var err error
+	if res != nil {
+		body, err = json.Marshal(use(res))
 	}
-	use(s.jobs.result)
+	s.jobs.mu.RUnlock()
+	switch {
+	case res == nil:
+		fail(w, http.StatusNotFound, "no_result", nil)
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "failed", err)
+	default:
+		reply(w, body)
+	}
 }
 
 func (s *Server) result(w http.ResponseWriter, _ *http.Request) {
-	s.withResult(w, func(res *check.Result) {
+	s.withResult(w, func(res *check.Result) any {
 		kinds := map[check.Kind]check.Count{}
 		similar := 0
 		for i := range res.Files {
@@ -48,7 +60,7 @@ func (s *Server) result(w http.ResponseWriter, _ *http.Request) {
 				similar++
 			}
 		}
-		reply(w, map[string]any{"result": res, "kinds": kinds, "similar": similar, "total": len(res.Files)})
+		return map[string]any{"result": res, "kinds": kinds, "similar": similar, "total": len(res.Files)}
 	})
 }
 
@@ -81,13 +93,13 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	s.withResult(w, func(res *check.Result) {
+	s.withResult(w, func(res *check.Result) any {
 		var hits []int
-		var bytes int64
+		var size int64
 		for i := range res.Files {
 			if f.match(&res.Files[i]) {
 				hits = append(hits, i)
-				bytes += res.Files[i].Size
+				size += res.Files[i].Size
 			}
 		}
 		if r.URL.Query().Get("sort") == "size" {
@@ -101,7 +113,7 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 			file := res.Files[i]
 			page = append(page, fileView{Index: i, File: file, Thumb: photo.Supported(file.Rel)})
 		}
-		reply(w, map[string]any{"total": len(hits), "bytes": bytes, "files": page})
+		return map[string]any{"total": len(hits), "bytes": size, "files": page}
 	})
 }
 
@@ -115,7 +127,7 @@ type folder struct {
 // folders counts matching files per direct subfolder of dir, biggest first.
 func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 	f := filterFrom(r)
-	s.withResult(w, func(res *check.Result) {
+	s.withResult(w, func(res *check.Result) any {
 		byName := map[string]*folder{}
 		for i := range res.Files {
 			file := &res.Files[i]
@@ -145,7 +157,7 @@ func (s *Server) folders(w http.ResponseWriter, r *http.Request) {
 		slices.SortFunc(out, func(a, b *folder) int {
 			return cmp.Or(cmp.Compare(b.Bytes, a.Bytes), cmp.Compare(a.Name, b.Name))
 		})
-		reply(w, out)
+		return out
 	})
 }
 
@@ -232,12 +244,24 @@ func (s *Server) reportHTML(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) download(w http.ResponseWriter, mime, ext string, write func(io.Writer, *check.Result) error) {
-	s.withResult(w, func(res *check.Result) {
+	var buf bytes.Buffer
+	var day string
+	s.jobs.mu.RLock()
+	res := s.jobs.result
+	var err error
+	if res != nil {
+		day = res.FinishedAt.Format("2006-01-02")
+		err = write(&buf, res)
+	}
+	s.jobs.mu.RUnlock()
+	switch {
+	case res == nil:
+		fail(w, http.StatusNotFound, "no_result", nil)
+	case err != nil:
+		fail(w, http.StatusInternalServerError, "failed", err)
+	default:
 		w.Header().Set("Content-Type", mime)
-		w.Header().Set("Content-Disposition", `attachment; filename="lastcopy-`+res.FinishedAt.Format("2006-01-02")+"."+ext+`"`)
-		if err := write(w, res); err != nil {
-			// Headers are out already; cutting the connection marks the file as broken.
-			panic(http.ErrAbortHandler)
-		}
-	})
+		w.Header().Set("Content-Disposition", `attachment; filename="lastcopy-`+day+"."+ext+`"`)
+		w.Write(buf.Bytes())
+	}
 }

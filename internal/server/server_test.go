@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -22,7 +21,9 @@ import (
 type client struct {
 	t    *testing.T
 	http *http.Client
-	base string
+	base string // including the secret
+
+	origin string
 }
 
 func start(t *testing.T) (*client, *Server) {
@@ -34,15 +35,8 @@ func start(t *testing.T) (*client, *Server) {
 	srv := httptest.NewServer(app.Handler())
 	t.Cleanup(srv.Close)
 
-	jar, err := cookiejar.New(nil)
-	require.NoError(t, err)
-	c := &client{t: t, http: &http.Client{Jar: jar}, base: srv.URL}
-	res, err := c.http.Get(app.URL(srv.Listener.Addr()))
-	require.NoError(t, err)
-	res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
-	require.NotContains(t, res.Request.URL.String(), "key=", "the token must not stay in the address bar")
-	return c, app
+	base := strings.TrimSuffix(app.URL(srv.Listener.Addr()), "/")
+	return &client{t: t, http: &http.Client{}, base: base, origin: srv.URL}, app
 }
 
 func (c *client) do(method, path string, body, into any) int {
@@ -53,7 +47,7 @@ func (c *client) do(method, path string, body, into any) int {
 	}
 	req, err := http.NewRequest(method, c.base+path, &buf)
 	require.NoError(c.t, err)
-	req.Header.Set("Origin", c.base)
+	req.Header.Set("Origin", c.origin)
 	res, err := c.http.Do(req)
 	require.NoError(c.t, err)
 	defer res.Body.Close()
@@ -78,26 +72,24 @@ func (c *client) wait() jobView {
 
 func TestStrangersAreTurnedAway(t *testing.T) {
 	c, _ := start(t)
-	plain := &http.Client{}
-
-	get := func(cl *http.Client, change func(*http.Request)) int {
-		req, err := http.NewRequest("GET", c.base+"/api/state", nil)
+	get := func(url string, change func(*http.Request)) int {
+		req, err := http.NewRequest("GET", url, nil)
 		require.NoError(t, err)
 		if change != nil {
 			change(req)
 		}
-		res, err := cl.Do(req)
+		res, err := c.http.Do(req)
 		require.NoError(t, err)
 		res.Body.Close()
 		return res.StatusCode
 	}
-	require.Equal(t, http.StatusOK, get(c.http, nil))
-	require.Equal(t, http.StatusUnauthorized, get(plain, nil))
-	require.Equal(t, http.StatusUnauthorized, get(plain, func(r *http.Request) {
-		r.AddCookie(&http.Cookie{Name: cookie, Value: "guess"})
-	}))
+	require.Equal(t, http.StatusOK, get(c.base+"/", nil))
+	require.Equal(t, http.StatusOK, get(c.base+"/api/state", nil))
+	for _, path := range []string{"", "/", "/api/state", "/guess/api/state", "//api/state"} {
+		require.Equal(t, http.StatusUnauthorized, get(c.origin+path, nil), path)
+	}
 	// DNS rebinding: right address, wrong name.
-	require.Equal(t, http.StatusForbidden, get(c.http, func(r *http.Request) { r.Host = "evil.example" }))
+	require.Equal(t, http.StatusForbidden, get(c.base+"/api/state", func(r *http.Request) { r.Host = "evil.example" }))
 
 	for _, origin := range []string{"", "http://evil.example", "http://127.0.0.1:1"} {
 		req, err := http.NewRequest("POST", c.base+"/api/job/cancel", nil)
@@ -143,7 +135,7 @@ func TestCheckBrowseAndRescue(t *testing.T) {
 	var sum struct {
 		Total  int
 		Kinds  map[string]struct{ Files int }
-		Result struct{ Verdict string }
+		Result struct{ ID, Verdict string }
 	}
 	c.do("GET", "/api/result", nil, &sum)
 	require.Equal(t, 3, sum.Total)
@@ -172,16 +164,18 @@ func TestCheckBrowseAndRescue(t *testing.T) {
 	require.Equal(t, "photos/2009", folders[0].Path)
 
 	var e apiError
-	require.Equal(t, http.StatusUnprocessableEntity, c.do("POST", "/api/rescue", map[string]any{"dest": filepath.Join(old, "docs")}, &e))
+	require.Equal(t, http.StatusUnprocessableEntity, c.do("POST", "/api/rescue", map[string]any{"result": sum.Result.ID, "dest": filepath.Join(old, "docs")}, &e))
 	require.Equal(t, "dest_inside_source", e.Code)
-	require.Equal(t, http.StatusAccepted, c.do("POST", "/api/rescue", map[string]any{"dest": home, "files": []int{0, 1, 2, 2, 77, -1}}, nil))
+	require.Equal(t, http.StatusConflict, c.do("POST", "/api/rescue", map[string]any{"result": "older", "dest": home}, &e))
+	require.Equal(t, "stale", e.Code)
+	require.Equal(t, http.StatusAccepted, c.do("POST", "/api/rescue", map[string]any{"result": sum.Result.ID, "dest": home, "files": []int{0, 1, 2, 2, 77, -1}}, nil))
 	done := c.wait()
 	require.Equal(t, "done", done.State)
 	require.EqualValues(t, 2, done.Rescue.Files)
 
 	c.do("GET", "/api/result", nil, &sum)
 	require.NotEqual(t, "not_safe", sum.Result.Verdict)
-	require.Equal(t, http.StatusUnprocessableEntity, c.do("POST", "/api/rescue", map[string]any{"dest": home}, &e))
+	require.Equal(t, http.StatusUnprocessableEntity, c.do("POST", "/api/rescue", map[string]any{"result": sum.Result.ID, "dest": home}, &e))
 	require.Equal(t, "nothing_to_rescue", e.Code)
 
 	res, err := c.http.Get(c.base + "/api/report.csv")
