@@ -2,6 +2,7 @@ package photo
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -19,12 +20,15 @@ import (
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
+	"golang.org/x/sync/semaphore"
 )
 
 const (
 	maxBytes    = 200 * 1024 * 1024
 	maxPixels   = 200_000_000
-	maxDistance = 20 // per hash, Index relies on it
+	maxSide     = 1 << 16
+	maxDecoded  = 1 << 30 // bytes, over all pictures being decoded at once
+	maxDistance = 20      // per hash, Index relies on it
 
 	// Skies and walls differ by less than this between neighbouring cells.
 	// Recompression decides their sign at random, so they count as no edge.
@@ -66,9 +70,19 @@ func decode(r io.Reader) (img image.Image, orient int, err error) {
 	if err != nil {
 		return nil, 0, err
 	}
-	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxPixels/cfg.Height {
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width > maxPixels/cfg.Height {
 		return nil, 0, errors.New("photo: invalid or excessive image dimensions")
 	}
+	// A small file can unpack to more than a gigabyte. Big ones wait for each
+	// other instead of adding up.
+	need := decodedSize(cfg)
+	if need > maxDecoded {
+		return nil, 0, errors.New("photo: image needs too much memory")
+	}
+	if err := decoded.Acquire(context.Background(), need); err != nil {
+		return nil, 0, err
+	}
+	defer decoded.Release(need)
 	img, _, err = image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, 0, err
@@ -82,6 +96,21 @@ func decode(r io.Reader) (img image.Image, orient int, err error) {
 		orient = exifOrientation(data)
 	}
 	return img, orient, nil
+}
+
+var decoded = semaphore.NewWeighted(maxDecoded)
+
+func decodedSize(cfg image.Config) int64 {
+	perPixel := int64(4)
+	switch cfg.ColorModel {
+	case color.RGBA64Model, color.NRGBA64Model:
+		perPixel = 8
+	case color.YCbCrModel:
+		perPixel = 3
+	case color.GrayModel:
+		perPixel = 1
+	}
+	return int64(cfg.Width) * int64(cfg.Height) * perPixel
 }
 
 func Read(r io.Reader) (Print, error) {
