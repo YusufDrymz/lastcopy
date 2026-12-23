@@ -198,6 +198,7 @@ func describe(m mountInfo) Volume {
 	v := Volume{
 		Name: filepath.Base(m.mount), Mount: m.mount, Device: m.source,
 		FSType: m.fsType, Network: slices.Contains(networkFS, m.fsType), System: m.mount == "/",
+		Partial: m.root != "/" && !slices.Contains(networkFS, m.fsType),
 	}
 	if v.Network || !strings.HasPrefix(m.source, "/dev/") {
 		return v

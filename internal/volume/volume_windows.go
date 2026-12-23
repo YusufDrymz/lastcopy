@@ -99,6 +99,10 @@ func describe(root string) (Volume, error) {
 			device = strings.TrimRight(windows.UTF16ToString(guid[:]), `\`)
 		}
 		v.Disks = volumeDisks(device)
+		// A mounted VHD is a file on some other disk.
+		if slices.ContainsFunc(v.Disks, func(d string) bool { return virtualDisk(`\\.\` + d) }) {
+			v.Disks = nil
+		}
 		v.SolidState = len(v.Disks) > 0
 		for _, disk := range v.Disks {
 			v.SolidState = v.SolidState && solidState(`\\.\`+disk)
@@ -171,6 +175,24 @@ func volumeDisks(device string) []string {
 		slices.Sort(disks)
 		return slices.Compact(disks)
 	}
+}
+
+func virtualDisk(device string) bool {
+	h, err := openDevice(device)
+	if err != nil {
+		return false
+	}
+	defer windows.CloseHandle(h)
+	var query [12]byte // StorageDeviceProperty, standard query
+	descriptor := make([]byte, 1024)
+	var returned uint32
+	err = windows.DeviceIoControl(h, ioctlStorageQueryProperty, &query[0], uint32(len(query)), &descriptor[0], uint32(len(descriptor)), &returned, nil)
+	if err != nil || returned < 32 {
+		return false
+	}
+	const busVirtual, busFileBacked = 14, 15
+	bus := binary.LittleEndian.Uint32(descriptor[28:])
+	return bus == busVirtual || bus == busFileBacked
 }
 
 func solidState(device string) bool {

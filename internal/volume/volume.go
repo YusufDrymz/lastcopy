@@ -4,6 +4,8 @@ package volume
 
 import (
 	"errors"
+	"net"
+	"os"
 	"slices"
 	"strings"
 )
@@ -23,6 +25,7 @@ type Volume struct {
 	SolidState bool     `json:"solidState"`
 	Network    bool     `json:"network"`
 	System     bool     `json:"system"` // holds the running OS
+	Partial    bool     `json:"-"`      // the mount shows only a folder of the file system
 }
 
 // Relation says whether losing one volume's disk would take the other with it.
@@ -44,15 +47,16 @@ func Relate(a, b Volume) Relation {
 	if a.ID != "" && a.ID == b.ID {
 		return SameDisk
 	}
-	if a.Network != b.Network {
-		return Separate
-	}
 	if a.Network && b.Network {
-		ha, hb := host(a.Device), host(b.Device)
-		if ha != "" && hb != "" && ha != hb {
-			return Separate
-		}
+		// One server has many names, so different ones prove nothing.
 		return Unknown
+	}
+	if a.Network != b.Network {
+		server := host(a.Device) + host(b.Device) // the local one has none
+		if server == "" || thisMachine(server) {
+			return Unknown
+		}
+		return Separate
 	}
 	if len(a.Disks) == 0 || len(b.Disks) == 0 {
 		return Unknown
@@ -63,6 +67,19 @@ func Relate(a, b Volume) Relation {
 		}
 	}
 	return Separate
+}
+
+// thisMachine catches a local folder that comes back as a network share.
+func thisMachine(host string) bool {
+	if host == "localhost" || net.ParseIP(host).IsLoopback() {
+		return true
+	}
+	own, err := os.Hostname()
+	if err != nil {
+		return false
+	}
+	short := func(s string) string { s, _, _ = strings.Cut(strings.ToLower(s), "."); return s }
+	return net.ParseIP(host) == nil && short(host) == short(own)
 }
 
 // host pulls the server out of "//user@nas/share", "nas:/export" or `\\nas\share`.
