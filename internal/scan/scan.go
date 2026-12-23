@@ -20,6 +20,8 @@ const (
 	OnlineOnly  Reason = "online_only"
 	OtherVolume Reason = "other_volume"
 	Unsupported Reason = "unsupported"
+	Changed     Reason = "changed"
+	OldMacFile  Reason = "resource_fork"
 )
 
 type File struct {
@@ -27,7 +29,6 @@ type File struct {
 	Rel     string // relative to the root, slash separated
 	Size    int64
 	ModTime time.Time
-	Inode   uint64
 }
 
 // Issue is something inside the root that may hold data but was not examined.
@@ -41,10 +42,17 @@ type Result struct {
 	Files   []File
 	Issues  []Issue
 	Links   int            // symlinks, never followed
+	Forks   int            // files with a resource fork next to their contents
 	Ignored map[string]int // OS bookkeeping such as .DS_Store, by rule
 }
 
 type Options struct {
+	// Volume says that root is the top of a volume, where the OS keeps folders
+	// of its own.
+	Volume bool
+	// SkipTrash leaves out trash folders at any depth. A file in the trash is
+	// about to go away, so it cannot be somebody's backup.
+	SkipTrash bool
 	// Exclude is a directory to stay out of, compared by identity rather than
 	// by name so that bind mounts and firmlinks cannot sneak past it.
 	Exclude fs.FileInfo
@@ -88,11 +96,11 @@ func (w *walker) dir(abs, rel string) error {
 	}
 	for _, e := range entries {
 		name := e.Name()
-		if rule := ignoredName(name, e.IsDir(), rel == ""); rule != "" {
-			w.res.Ignored[rule]++
+		p, r := filepath.Join(abs, name), path.Join(rel, name)
+		if rule := w.ignored(e, r); rule != "" {
+			w.ignore(rule, p)
 			continue
 		}
-		p, r := filepath.Join(abs, name), path.Join(rel, name)
 		switch typ := e.Type(); {
 		case typ&fs.ModeSymlink != 0:
 			w.res.Links++
@@ -133,8 +141,11 @@ func (w *walker) file(e fs.DirEntry, p, r string) {
 		w.issue(p, Unreadable, err)
 		return
 	}
-	if isAppleDouble(p, e.Name(), info.Size()) {
+	if skip, fork := companion(p, e.Name(), info.Size()); skip {
 		w.res.Ignored["._*"]++
+		if fork {
+			w.res.Forks++
+		}
 		return
 	}
 	if w.opts.OnFile != nil {
@@ -143,12 +154,24 @@ func (w *walker) file(e fs.DirEntry, p, r string) {
 	if w.opts.Keep != nil && !w.opts.Keep(info.Size(), e.Name()) {
 		return
 	}
+	// Bind mounts and firmlinks can put a file from elsewhere in this folder.
+	if device(info) != w.dev {
+		w.issue(p, OtherVolume, nil)
+		return
+	}
 	if onlineOnly(info) {
 		w.issue(p, OnlineOnly, nil)
 		return
 	}
+	if fork := resourceFork(p); fork > 0 {
+		if info.Size() == 0 {
+			w.issue(p, OldMacFile, nil)
+			return
+		}
+		w.res.Forks++
+	}
 	w.res.Files = append(w.res.Files, File{
-		Path: p, Rel: r, Size: info.Size(), ModTime: info.ModTime(), Inode: inode(info),
+		Path: p, Rel: r, Size: info.Size(), ModTime: info.ModTime(),
 	})
 }
 

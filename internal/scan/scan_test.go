@@ -2,6 +2,7 @@ package scan
 
 import (
 	"context"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -16,6 +17,19 @@ func write(t *testing.T, root, rel, body string) string {
 	require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
 	require.NoError(t, os.WriteFile(p, []byte(body), 0o644))
 	return p
+}
+
+// appleDouble builds what macOS stores next to a file on an exFAT drive.
+func appleDouble(fork uint32) string {
+	b := binary.BigEndian.AppendUint32(nil, 0x00051607)
+	b = append(b, make([]byte, 20)...)
+	b = binary.BigEndian.AppendUint16(b, 2)
+	for _, e := range [][3]uint32{{9, 50, 32}, {2, 82, fork}} {
+		for _, v := range e {
+			b = binary.BigEndian.AppendUint32(b, v)
+		}
+	}
+	return string(append(b, make([]byte, 32+fork)...))
 }
 
 func rels(res *Result) []string {
@@ -34,14 +48,46 @@ func TestWalkListsFilesAndSkipsBookkeeping(t *testing.T) {
 	write(t, root, "photos/Thumbs.db", "x")
 	write(t, root, ".Trashes/501/old.txt", "deleted")
 	write(t, root, "copied/.Trashes/keep.txt", "somebody copied this here")
-	write(t, root, "._a.txt", "\x00\x05\x16\x07"+string(make([]byte, 60)))
+	write(t, root, "._a.txt", appleDouble(blankFork))
+	write(t, root, "empty", "")
+	write(t, root, "._empty", appleDouble(blankFork))
+	write(t, root, "logo", "pixels")
+	write(t, root, "._logo", appleDouble(5000))
+	write(t, root, "font", "")
+	write(t, root, "._font", appleDouble(5000))
+	write(t, root, "._orphan.txt", appleDouble(blankFork))
 	write(t, root, "._notes", "a real file that happens to start with a dot and underscore")
 
+	res, err := Walk(context.Background(), root, Options{Volume: true})
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{"a.txt", "photos/2009/img.jpg", "copied/.Trashes/keep.txt", "._notes", "._orphan.txt",
+		"empty", "logo", "font", "._font"}, rels(res))
+	require.Equal(t, map[string]int{".DS_Store": 1, "Thumbs.db": 1, Trash: 1, "._*": 3}, res.Ignored)
+	require.Equal(t, 1, res.Forks)
+	require.Empty(t, res.Issues)
+}
+
+// A folder is not a volume: what looks like the system's own is the user's.
+func TestWalkFolderKeepsSystemLookingNames(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".Trashes/a.jpg", "a")
+	write(t, root, "System Volume Information/b.jpg", "b")
 	res, err := Walk(context.Background(), root, Options{})
 	require.NoError(t, err)
-	require.ElementsMatch(t, []string{"a.txt", "photos/2009/img.jpg", "copied/.Trashes/keep.txt", "._notes"}, rels(res))
-	require.Equal(t, map[string]int{".DS_Store": 1, "Thumbs.db": 1, "Trash": 1, "._*": 1}, res.Ignored)
-	require.Empty(t, res.Issues)
+	require.Len(t, res.Files, 2)
+}
+
+func TestWalkSkipsTrashForPlaces(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, ".Trash/a.jpg", "a")
+	write(t, root, "me/.local/share/Trash/files/b.jpg", "b")
+	write(t, root, "disk/.Trash-1000/files/c.jpg", "c")
+	write(t, root, "Trash/kept.jpg", "somebody's folder")
+	write(t, root, ".Trash/.DS_Store", "x")
+	res, err := Walk(context.Background(), root, Options{SkipTrash: true})
+	require.NoError(t, err)
+	require.Equal(t, []string{"Trash/kept.jpg"}, rels(res))
+	require.Equal(t, 3, res.Ignored[Trash])
 }
 
 func TestWalkDoesNotFollowSymlinks(t *testing.T) {
