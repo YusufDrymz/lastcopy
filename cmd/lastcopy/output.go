@@ -62,7 +62,11 @@ var headlines = map[check.Verdict]string{
 }
 
 func printResult(w io.Writer, res *check.Result, limit int) {
-	fmt.Fprintf(w, "%s: %s\n\n", headlines[res.Verdict], res.Target.Path)
+	headline := headlines[res.Verdict]
+	if res.Verdict == check.Safe && !res.Target.Whole {
+		headline = "SAFE TO DELETE THIS FOLDER"
+	}
+	fmt.Fprintf(w, "%s: %s\n\n", headline, res.Target.Path)
 	safe := res.Counts[check.Copied]
 	fmt.Fprintf(w, "  %d files checked, %d (%s) confirmed elsewhere\n", len(res.Files), safe.Files, report.Bytes(safe.Bytes))
 	for _, line := range report.Reasons(res, "en") {

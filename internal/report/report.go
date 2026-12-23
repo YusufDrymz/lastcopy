@@ -97,7 +97,7 @@ func HTML(w io.Writer, res *check.Result, lang, version string) error {
 	if !ok {
 		lang, t = "en", texts["en"]
 	}
-	v := view{Result: res, T: t, Lang: lang, Version: version, Headline: t["verdict."+string(res.Verdict)], Reasons: Reasons(res, lang)}
+	v := view{Result: res, T: t, Lang: lang, Version: version, Headline: headline(res, t), Reasons: Reasons(res, lang)}
 	for _, i := range byRisk(res) {
 		if s := res.Files[i].Status; s != check.OnlyHere && s != check.Unverified {
 			break
@@ -116,11 +116,24 @@ func Reasons(res *check.Result, lang string) []string {
 	t := texts[lang]
 	var out []string
 	for _, r := range res.Reasons {
+		text := t["reason."+r.Code]
+		if one, many, ok := strings.Cut(text, "|"); ok {
+			if text = many; r.Files == 1 {
+				text = one
+			}
+		}
 		out = append(out, strings.NewReplacer(
 			"{n}", Number(r.Files, lang), "{size}", Bytes(r.Bytes), "{name}", strings.Join(r.Names, ", "),
-		).Replace(t["reason."+r.Code]))
+		).Replace(text))
 	}
 	return out
+}
+
+func headline(res *check.Result, t map[string]string) string {
+	if res.Verdict == check.Safe && !res.Target.Whole {
+		return t["verdict.safe.folder"]
+	}
+	return t["verdict."+string(res.Verdict)]
 }
 
 func Bytes(n int64) string {

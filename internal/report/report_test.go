@@ -47,6 +47,7 @@ func TestHTMLEscapesAndTranslates(t *testing.T) {
 	buf.Reset()
 	require.NoError(t, HTML(&buf, sample(), "xx", "dev"))
 	require.Contains(t, buf.String(), "Do not erase yet")
+	require.Contains(t, buf.String(), "1 file (1.5 kB) exists nowhere else.")
 }
 
 func TestTextsCoverBothLanguages(t *testing.T) {

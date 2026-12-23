@@ -44,6 +44,15 @@ func checkCmd(ctx context.Context, store *catalog.Store, args []string) (int, er
 		return exitError, err
 	}
 
+	for _, path := range []string{*csvPath, *htmlPath} {
+		if path == "" {
+			continue
+		}
+		if _, err := os.Lstat(path); err == nil {
+			return exitError, fmt.Errorf("%s already exists", path)
+		}
+	}
+
 	engine := check.New(store)
 	p := &check.Progress{}
 	stop := showProgress(func() string { return checkLine(p.Snapshot()) })
@@ -150,13 +159,13 @@ func rescueMissing(ctx context.Context, engine *check.Engine, res *check.Result,
 	stop := showProgress(func() string {
 		return fmt.Sprintf("copying %s of %s  %s", report.Bytes(p.Done.Load()), report.Bytes(p.Total.Load()), p.Current())
 	})
-	place, out, err := engine.Rescue(ctx, res, files, dest, p)
+	out, err := engine.Rescue(ctx, res, files, dest, p)
 	stop()
-	res.ApplyRescue(place, out)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "Copied %d files to %s, %d failed.\n", len(out)-int(p.Failed.Load()), place.Path, p.Failed.Load())
+	res.ApplyRescue(out)
+	fmt.Fprintf(os.Stderr, "Copied %d files to %s, %d failed.\n", out.Files()-int(p.Failed.Load()), out.Place.Path, p.Failed.Load())
 	return nil
 }
 
@@ -164,7 +173,8 @@ func writeFile(path string, write func(io.Writer) error) error {
 	if path == "" {
 		return nil
 	}
-	f, err := os.Create(path)
+	// The path could be one of the copies that were just confirmed.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return err
 	}
