@@ -23,6 +23,14 @@ lastcopy never deletes anything, on any drive. It works offline: no account, no 
 
 ## Install
 
+macOS and Linux:
+
+```sh
+brew install yusufdrymz/tap/lastcopy
+```
+
+Windows, or without Homebrew: download the file for your system from the [releases page](https://github.com/YusufDrymz/lastcopy/releases) and unpack it. The files are not signed. Windows may show a SmartScreen warning, and macOS blocks the first start until you allow it under System Settings, Privacy & Security.
+
 With Go 1.26 or newer:
 
 ```sh

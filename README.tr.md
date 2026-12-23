@@ -23,6 +23,14 @@ lastcopy hiçbir diskte hiçbir şeyi silmez. İnternetsiz çalışır: hesap yo
 
 ## Kurulum
 
+macOS ve Linux:
+
+```sh
+brew install yusufdrymz/tap/lastcopy
+```
+
+Windows'ta veya Homebrew kullanmadan: [sürümler sayfasından](https://github.com/YusufDrymz/lastcopy/releases) sistemine uygun dosyayı indirip aç. Dosyalar imzalı değil. Windows SmartScreen uyarısı gösterebilir, macOS ise ilk açılışı engeller; Sistem Ayarları, Gizlilik ve Güvenlik bölümünden izin vermen gerekir.
+
 Go 1.26 veya üstüyle:
 
 ```sh
