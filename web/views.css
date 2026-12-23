@@ -2,7 +2,7 @@
 .lead { max-width: 60ch; margin-top: 12px; color: var(--ink-2); font-size: 17px; }
 .step { margin-top: 40px; }
 .step > h2 { margin-bottom: 14px; }
-.drives { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.drives { display: grid; grid-template-columns: repeat(auto-fill, minmax(228px, 1fr)); gap: 14px; }
 .drive { position: relative; display: grid; gap: 10px; padding: 16px 18px 14px; cursor: pointer; text-align: left; border: 2px solid transparent; align-content: start; min-height: 132px; }
 .drive:hover { border-color: var(--line); }
 .drive:has(input:checked) { border-color: var(--act); }
@@ -80,8 +80,9 @@
 .list .meta { text-align: right; font-size: 14px; white-space: nowrap; }
 .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; }
 .shot { position: relative; padding: 0; overflow: hidden; display: block; }
-.shot .pic { aspect-ratio: 4 / 3; background: var(--label-2); display: grid; place-items: center; color: var(--ink-2); font-family: var(--mono); font-size: 13px; }
-.shot img { width: 100%; height: 100%; object-fit: cover; display: block; grid-area: 1 / 1; }
+.shot .pic { aspect-ratio: 4 / 3; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: hidden; background: var(--label-2); display: grid; place-items: center; color: var(--ink-2); font-family: var(--mono); font-size: 13px; }
+.shot .pic > * { grid-area: 1 / 1; }
+.shot img { width: 100%; height: 100%; object-fit: cover; display: block; min-height: 0; }
 .shot figcaption { padding: 9px 12px 11px; font-size: 13px; }
 .shot input { position: absolute; top: 10px; left: 10px; }
 .shot .open { border: 0; background: none; padding: 0; display: block; width: 100%; cursor: pointer; }

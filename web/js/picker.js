@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { fill, h, icon } from "./dom.js";
+import { append, fill, h, icon } from "./dom.js";
 import { t } from "./i18n.js";
 import { explain } from "./errors.js";
 
@@ -47,10 +47,10 @@ export function pick({ title, archives = false, start = "" }) {
     document.body.append(dialog);
     dialog.showModal();
     open(start);
-    api.volumes().then((volumes) => {
-      fill(spots,
-        item("home", t("pick.home"), () => open("")),
-        volumes.map((v) => item("drive", v.name, () => open(v.mount))));
-    }).catch((err) => fill(spots, explain(err)));
+    // Asking the system about its drives takes a moment, home is always there.
+    fill(spots, item("home", t("pick.home"), () => open("")));
+    api.volumes()
+      .then((volumes) => append(spots, volumes.map((v) => item("drive", v.name, () => open(v.mount)))))
+      .catch((err) => append(spots, [explain(err)]));
   });
 }

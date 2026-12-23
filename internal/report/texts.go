@@ -20,7 +20,7 @@ var texts = map[string]map[string]string{
 
 		"checked": "Checked", "files": "files", "places": "Compared with", "missing": "Files that exist only here or could not be read",
 		"file": "File", "size": "Size", "modified": "Modified", "note": "Note", "more": "more, see the CSV export",
-		"smaller": "smaller version at", "seen": "files", "remembered": "remembered on",
+		"smaller": "looks like", "seen": "files", "remembered": "remembered on",
 		"foot": "Copies were confirmed by comparing SHA-256 hashes of complete files at the time above. Later changes are not covered.",
 	},
 	"tr": {
@@ -42,7 +42,7 @@ var texts = map[string]map[string]string{
 
 		"checked": "Kontrol edilen", "files": "dosya", "places": "Karşılaştırılan yerler", "missing": "Sadece burada olan veya okunamayan dosyalar",
 		"file": "Dosya", "size": "Boyut", "modified": "Değiştirilme", "note": "Not", "more": "dosya daha, tamamı CSV dosyasında",
-		"smaller": "küçük sürümü:", "seen": "dosya", "remembered": "hatırlanma tarihi",
+		"smaller": "şuna benziyor:", "seen": "dosya", "remembered": "hatırlanma tarihi",
 		"foot": "Kopyalar, yukarıdaki tarihte dosyaların tamamının SHA-256 özeti karşılaştırılarak doğrulandı. Sonraki değişiklikleri kapsamaz.",
 	},
 }

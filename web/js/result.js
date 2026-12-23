@@ -30,6 +30,13 @@ export async function resultView(root, { go, home }) {
     }
   }
 
+  // The server only knows the folder name, people know it as their computer.
+  const own = result.places.find((p) => p.path === home);
+  if (own) {
+    result.reasons?.forEach((r) => { r.names = r.names?.map((n) => (n === own.name ? t("start.home") : n)); });
+    own.name = t("start.home");
+  }
+
   const panel = h("section", { class: "files" });
   const main = only.files > 0 ? "" : " main";
   fill(root,
@@ -50,7 +57,7 @@ export async function resultView(root, { go, home }) {
     })),
     issues(result),
     all.files > 0 && panel);
-  if (all.files > 0) await filesPanel(panel, { result, kinds, rescue });
+  if (all.files > 0) await filesPanel(panel, { result, kinds, rescue, home });
 }
 
 // The whole drive as one strip. Slivers stay visible: a thousandth of a drive

@@ -7,7 +7,7 @@ const pageSize = 60;
 const kindOrder = ["photo", "video", "audio", "document", "archive", "other"];
 const statuses = ["only_here", "unverified", "offline_copy", "likely_copy", "copied"];
 
-export async function filesPanel(root, { result, kinds, rescue }) {
+export async function filesPanel(root, { result, kinds, rescue, home }) {
   const present = statuses.filter((s) => result.counts[s]?.files > 0);
   if (present.length === 0) return;
   const view = { status: present[0], kind: "", dir: "", q: "", sort: "size", grid: false, offset: 0 };
@@ -30,6 +30,9 @@ export async function filesPanel(root, { result, kinds, rescue }) {
   });
   fill(root, head, tools, place, body, more, bar);
 
+  const short = (path) => (home && path.startsWith(home) ? `~${path.slice(home.length)}` : path);
+  const isSmaller = (s) => s.width * s.height < s.sourceWidth * s.sourceHeight;
+
   const chip = (label, on, onclick) => h("button", { class: "chip", type: "button", "aria-pressed": String(on), onclick }, label);
 
   function change(next) {
@@ -40,7 +43,7 @@ export async function filesPanel(root, { result, kinds, rescue }) {
 
   function drawTools() {
     fill(head,
-      h("h2", { class: "grow" }, t("files.title")),
+      h("h2", { style: "margin-right:auto" }, t("files.title")),
       present.length > 1 && h("div", { class: "chips" }, present.map((s) => chip(t(`status.${s}`), view.status === s, () => change({ status: s, dir: "" })))));
     const some = kindOrder.filter((k) => kinds[k]?.files > 0);
     fill(tools,
@@ -124,16 +127,19 @@ export async function filesPanel(root, { result, kinds, rescue }) {
       h("button", { class: "btn plain", type: "button", onclick: () => show(f, "source") }, t("files.show")));
   }
 
+  const at = (c) => (c.inner ? `${short(c.path)} > ${c.inner}` : short(c.path));
+
   function copyLine(f) {
     const place = result.places[f.copy.place];
-    const text = t("files.copy", { path: f.copy.inner ? `${f.copy.path} > ${f.copy.inner}` : f.copy.path });
+    const text = t("files.copy", { path: at(f.copy) });
     if (place?.drive) return `${place.name}: ${f.copy.path}`;
     return h("button", { type: "button", onclick: () => show(f, "copy") }, text);
   }
 
   function similarLine(s) {
-    const smaller = s.width * s.height < s.sourceWidth * s.sourceHeight;
-    return t(smaller ? "files.smaller" : "files.lookalike", { path: s.inner ? `${s.path} > ${s.inner}` : s.path, w: s.width, h: s.height, sw: s.sourceWidth, sh: s.sourceHeight });
+    return t(isSmaller(s) ? "files.smaller" : "files.lookalike", {
+      path: at(s), w: `${s.width}`, h: `${s.height}`, sw: `${s.sourceWidth}`, sh: `${s.sourceHeight}`,
+    });
   }
 
   function shot(f) {
@@ -147,7 +153,7 @@ export async function filesPanel(root, { result, kinds, rescue }) {
       h("figcaption", {},
         h("div", { class: "clip" }, name),
         h("div", { class: "quiet num" }, `${bytes(f.size)}, ${date(f.modTime)}`),
-        f.similar && h("div", { class: "quiet", title: f.similar.path }, h("span", { class: "tag care" }, `${f.similar.width}×${f.similar.height}`)))));
+        f.similar && isSmaller(f.similar) && h("div", { title: similarLine(f.similar) }, h("span", { class: "tag care" }, t("files.tag"))))));
   }
 
   function drawBar() {

@@ -37,6 +37,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.5 var(--sans); min-height: 100vh; }
 h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; }
@@ -86,13 +87,13 @@ dialog::backdrop { background: rgb(12 18 22 / 0.5); }
 dialog header { padding: 20px 24px 12px; }
 dialog footer { padding: 16px 24px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
 
-#toasts { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; z-index: 10; width: min(520px, calc(100vw - 32px)); }
+#toasts { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; z-index: 10; width: min(520px, calc(100vw - 32px)); }
 .toast { background: var(--ink); color: var(--ground); padding: 12px 16px; border-radius: 8px; box-shadow: var(--shadow); overflow-wrap: anywhere; }
 
 @media (max-width: 640px) {
   main { padding: 20px 16px 120px; }
-  .top { padding: 12px 16px; gap: 10px; }
-  .top nav a { padding: 6px 8px; }
+  .top { padding: 12px 16px 0; gap: 8px; flex-wrap: wrap; }
+  .top nav { order: 1; width: 100%; margin-left: -10px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .bar > i { transition: width 0.4s ease-out; }
