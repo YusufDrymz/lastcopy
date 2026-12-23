@@ -1,0 +1,170 @@
+package photo
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	_ "image/gif"
+	"image/jpeg"
+	_ "image/png"
+	"io"
+	"math"
+	"math/bits"
+	"path/filepath"
+	"strings"
+
+	_ "golang.org/x/image/bmp"
+	"golang.org/x/image/draw"
+	_ "golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp"
+)
+
+const (
+	maxBytes    = 200 * 1024 * 1024
+	maxPixels   = 200_000_000
+	maxDistance = 20
+)
+
+var ErrFlat = errors.New("photo: image has insufficient detail")
+
+type Print struct {
+	Hash          [4]uint64
+	Width, Height int
+}
+
+func Supported(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tif", ".tiff":
+		return true
+	}
+	return false
+}
+
+func decode(r io.Reader) (img image.Image, orient int, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			img, err = nil, fmt.Errorf("photo: decoder panic: %v", p)
+		}
+	}()
+	data, err := io.ReadAll(io.LimitReader(r, maxBytes))
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(data) == maxBytes {
+		return nil, 0, errors.New("photo: image exceeds byte limit")
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return nil, 0, err
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxPixels/cfg.Height {
+		return nil, 0, errors.New("photo: invalid or excessive image dimensions")
+	}
+	img, _, err = image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, 0, err
+	}
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	if w <= 0 || h <= 0 || w > maxPixels/h {
+		return nil, 0, errors.New("photo: invalid or excessive decoded dimensions")
+	}
+	orient = 1
+	if format == "jpeg" {
+		orient = exifOrientation(data)
+	}
+	return img, orient, nil
+}
+
+func Read(r io.Reader) (Print, error) {
+	img, orient, err := decode(r)
+	if err != nil {
+		return Print{}, err
+	}
+	return fingerprint(img, orient)
+}
+
+func (a Print) Similar(b Print) bool {
+	if a.Width <= 0 || a.Height <= 0 || b.Width <= 0 || b.Height <= 0 {
+		return false
+	}
+	x := float64(a.Width) * float64(b.Height)
+	y := float64(b.Width) * float64(a.Height)
+	if math.Max(x, y) > 1.02*math.Min(x, y) {
+		return false
+	}
+	return distance(a.Hash, b.Hash) <= maxDistance
+}
+
+func distance(a, b [4]uint64) int {
+	return bits.OnesCount64(a[0]^b[0]) + bits.OnesCount64(a[1]^b[1]) +
+		bits.OnesCount64(a[2]^b[2]) + bits.OnesCount64(a[3]^b[3])
+}
+
+func Thumbnail(r io.Reader, size int) ([]byte, error) {
+	if size <= 0 {
+		return nil, errors.New("photo: thumbnail size must be positive")
+	}
+	img, orient, err := decode(r)
+	if err != nil {
+		return nil, err
+	}
+	// Shrink first: turning a small picture is much cheaper than a big one.
+	w, h := img.Bounds().Dx(), img.Bounds().Dy()
+	if longest := max(w, h); longest > size {
+		w = max(1, int(int64(w)*int64(size)/int64(longest)))
+		h = max(1, int(int64(h)*int64(size)/int64(longest)))
+		dst := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Src, nil)
+		img = dst
+	}
+	if orient != 1 {
+		img = orientedImage{img, orient}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 80}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+type orientedImage struct {
+	image.Image
+	orientation int
+}
+
+func (o orientedImage) Bounds() image.Rectangle {
+	w, h := o.Image.Bounds().Dx(), o.Image.Bounds().Dy()
+	if o.orientation >= 5 {
+		w, h = h, w
+	}
+	return image.Rect(0, 0, w, h)
+}
+
+func (o orientedImage) At(x, y int) color.Color {
+	b := o.Image.Bounds()
+	x, y = sourcePoint(x, y, b.Dx(), b.Dy(), o.orientation)
+	return o.Image.At(x+b.Min.X, y+b.Min.Y)
+}
+
+func sourcePoint(x, y, w, h, orientation int) (int, int) {
+	switch orientation {
+	case 2:
+		return w - 1 - x, y
+	case 3:
+		return w - 1 - x, h - 1 - y
+	case 4:
+		return x, h - 1 - y
+	case 5:
+		return y, x
+	case 6:
+		return y, h - 1 - x
+	case 7:
+		return w - 1 - y, h - 1 - x
+	case 8:
+		return w - 1 - y, x
+	default:
+		return x, y
+	}
+}
