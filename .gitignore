@@ -1,0 +1,7 @@
+/lastcopy
+/lastcopy.exe
+/dist/
+/.cache/
+*.test
+*.out
+.DS_Store
