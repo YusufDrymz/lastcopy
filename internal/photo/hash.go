@@ -3,8 +3,6 @@ package photo
 import (
 	"image"
 	"image/color"
-	"math"
-	"math/bits"
 )
 
 func fingerprint(img image.Image, orientation int) (Print, error) {
@@ -16,28 +14,28 @@ func fingerprint(img image.Image, orientation int) (Print, error) {
 	}
 	grid := boxAverage(img, cols, rows)
 	p := Print{Width: w, Height: h}
-	var gradient float64
 	for y := range 16 {
 		for x := range 16 {
 			sx, sy := sourcePoint(x, y, cols, rows, orientation)
 			tx, ty := sourcePoint(x+1, y, cols, rows, orientation)
 			delta := grid[sy][sx] - grid[ty][tx]
-			gradient += math.Abs(delta)
-			if delta > 0 {
-				i := y*16 + x
+			i := y*16 + x
+			switch {
+			case delta > minStep:
 				p.Hash[i/64] |= uint64(1) << (i % 64)
+			case delta < -minStep:
+				p.Rise[i/64] |= uint64(1) << (i % 64)
 			}
 		}
 	}
-	ones := 0
-	for _, word := range p.Hash {
-		ones += bits.OnesCount64(word)
-	}
-	if gradient/256 < 2 || ones <= 4 || ones >= 252 {
+	if p.detail() < minDetail {
 		return Print{}, ErrFlat
 	}
 	return p, nil
 }
+
+// detail counts the cells with a clear edge.
+func (a Print) detail() int { return distance(a.Hash, [4]uint64{}) + distance(a.Rise, [4]uint64{}) }
 
 // Integer overlap weights preserve fractional pixel coverage at cell boundaries.
 func boxAverage(img image.Image, cols, rows int) [17][17]float64 {

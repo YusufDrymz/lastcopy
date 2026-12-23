@@ -78,7 +78,7 @@ func (l *listing) live(ctx context.Context) error {
 		Exclude: l.run.plan.info,
 		OnFile:  l.count,
 		Keep: func(size int64, name string) bool {
-			return l.wants(size) || l.opens(name) || l.isImage(name)
+			return l.wants(size) || l.opens(name) || l.isImage(size, name)
 		},
 	})
 	if err != nil {
@@ -104,7 +104,13 @@ func (l *listing) count(size int64) {
 	l.run.p.seen.Add(1)
 }
 
-func (l *listing) isImage(name string) bool { return l.run.req.Photos && photo.Supported(name) }
+// minPhoto keeps icons and web assets out. A project folder has tens of
+// thousands of them and none is a shrunken holiday picture.
+const minPhoto = 10 << 10
+
+func (l *listing) isImage(size int64, name string) bool {
+	return l.run.req.Photos && size >= minPhoto && photo.Supported(name)
+}
 
 // opens says which archives met along the way are worth looking into. Zip has
 // a directory; a tar must be read end to end, so only Takeout ones qualify.
@@ -126,7 +132,7 @@ func (l *listing) add(f *found) {
 	if f.inner != "" {
 		name = f.inner
 	}
-	if l.isImage(name) && !f.offline {
+	if l.isImage(f.size, name) && !f.offline {
 		l.images = append(l.images, f)
 	}
 }
@@ -150,7 +156,7 @@ func (l *listing) archive(ctx context.Context, p string) error {
 
 func (l *listing) zip(p string) error {
 	entries, skipped, err := archive.ListZip(p, func(size int64, name string) bool {
-		return l.wants(size) || l.isImage(name)
+		return l.wants(size) || l.isImage(size, name)
 	})
 	if err != nil {
 		return err

@@ -24,13 +24,20 @@ import (
 const (
 	maxBytes    = 200 * 1024 * 1024
 	maxPixels   = 200_000_000
-	maxDistance = 20
+	maxDistance = 20 // per hash, Index relies on it
+
+	// Skies and walls differ by less than this between neighbouring cells.
+	// Recompression decides their sign at random, so they count as no edge.
+	minStep   = 2.0
+	minDetail = 32
 )
 
 var ErrFlat = errors.New("photo: image has insufficient detail")
 
+// Print marks where brightness falls (Hash) and rises (Rise) from left to
+// right on a 16 by 16 grid.
 type Print struct {
-	Hash          [4]uint64
+	Hash, Rise    [4]uint64
 	Width, Height int
 }
 
@@ -94,7 +101,8 @@ func (a Print) Similar(b Print) bool {
 	if math.Max(x, y) > 1.02*math.Min(x, y) {
 		return false
 	}
-	return distance(a.Hash, b.Hash) <= maxDistance
+	fall, rise := distance(a.Hash, b.Hash), distance(a.Rise, b.Rise)
+	return fall <= maxDistance && rise <= maxDistance && (fall+rise)*4 <= min(a.detail(), b.detail())
 }
 
 func distance(a, b [4]uint64) int {
