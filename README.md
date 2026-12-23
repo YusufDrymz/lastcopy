@@ -33,7 +33,7 @@ Then run `lastcopy`. It opens in your browser and only listens on your own machi
 
 ## When it says "safe"
 
-Being wrong here would cost somebody their photos, so "safe" has a strict meaning: every file on the drive was read from start to end, and a file with the same SHA-256 was read from start to end somewhere else. Names, dates and sizes are never enough.
+Being wrong here would cost somebody their photos, so "safe" has a strict meaning: every file on the drive was read from start to end, and a file with the same SHA-256 was read from start to end somewhere else. Right before answering, it checks again that nothing on either side has moved or changed. Names, dates and sizes are never enough.
 
 It will not say safe when:
 
@@ -45,6 +45,7 @@ It will not say safe when:
 
 These do not count as copies:
 
+- files in the trash
 - hard links and symbolic links
 - iCloud and OneDrive files that are not downloaded
 - an earlier catalog of the same drive
@@ -67,9 +68,9 @@ lastcopy check /Volumes/OldDrive ~ --remembered all --csv files.csv
 
 ## Good to know
 
-- **Speed** is limited by your slower drive, because likely copies are read in full. Files with no possible match are found within the first moments and shown while the rest is still being read. Stopping is fine: hashes are kept for a week, so the next run continues where you left off.
+- **Speed** is limited by your slower drive, because likely copies are read in full. Files with no possible match are found within the first moments and shown while the rest is still being read. Stopping is fine: hashes of unchanged files are kept for a day, so the next run continues where you left off.
 - **macOS** may ask for permission to read your Pictures or Documents folder. If a folder stays unreadable, give your terminal Full Disk Access.
-- **Not covered:** file metadata such as Finder tags and extended attributes, Time Machine backups as a place, HEIC and RAW photos in the "smaller version" search (exact copies of them are found like any other file), and `.tar.gz` files that are not named `takeout-*` unless you add them yourself.
+- **Not covered:** file metadata such as Finder tags, extended attributes, resource forks and NTFS alternate streams, Time Machine backups as a place, HEIC and RAW photos in the "smaller version" search (exact copies of them are found like any other file), and `.tar.gz` files that are not named `takeout-*` unless you add them yourself.
 - The trash on the drive and the system's own index files are skipped, and the result says so.
 
 ## Where things are stored

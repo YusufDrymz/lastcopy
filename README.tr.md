@@ -33,7 +33,7 @@ Sonra `lastcopy` yaz. Tarayıcında açılır ve sadece kendi bilgisayarından e
 
 ## "Güvenli" ne demek
 
-Burada yanılmak birinin fotoğraflarına mal olur. O yüzden "güvenli" sözünün anlamı dar: diskteki her dosya baştan sona okundu ve başka bir yerde SHA-256 özeti aynı olan bir dosya da baştan sona okundu. İsim, tarih ve boyut tek başına asla yetmez.
+Burada yanılmak birinin fotoğraflarına mal olur. O yüzden "güvenli" sözünün anlamı dar: diskteki her dosya baştan sona okundu ve başka bir yerde SHA-256 özeti aynı olan bir dosya da baştan sona okundu. Cevaptan hemen önce iki tarafta da bir şeyin yer değiştirmediğini veya değişmediğini yeniden kontrol eder. İsim, tarih ve boyut tek başına asla yetmez.
 
 Şu durumlarda "güvenli" demez:
 
@@ -45,6 +45,7 @@ Burada yanılmak birinin fotoğraflarına mal olur. O yüzden "güvenli" sözün
 
 Şunları kopya saymaz:
 
+- çöp kutusundaki dosyalar
 - sabit ve sembolik bağlantılar
 - iCloud ve OneDrive'da olup bilgisayara indirilmemiş dosyalar
 - aynı diskin eski kaydı
@@ -67,9 +68,9 @@ lastcopy check /Volumes/EskiDisk ~ --remembered all --csv dosyalar.csv
 
 ## Bilmekte fayda var
 
-- **Hızı** yavaş olan diskin belirler, çünkü olası kopyalar baştan sona okunur. Eşi olması mümkün olmayan dosyalar ilk anlarda bulunur ve gerisi okunurken gösterilir. Yarıda durdurabilirsin: özetler bir hafta saklanır, sonraki çalıştırma kaldığı yerden devam eder.
+- **Hızı** yavaş olan diskin belirler, çünkü olası kopyalar baştan sona okunur. Eşi olması mümkün olmayan dosyalar ilk anlarda bulunur ve gerisi okunurken gösterilir. Yarıda durdurabilirsin: değişmeyen dosyaların özetleri bir gün saklanır, sonraki çalıştırma kaldığı yerden devam eder.
 - **macOS** Resimler ya da Belgeler klasörü için izin isteyebilir. Klasör yine okunamıyorsa terminale Tam Disk Erişimi ver.
-- **Kapsam dışı:** Finder etiketleri gibi dosya ek bilgileri, Time Machine yedeklerinde arama, "küçük sürüm" aramasında HEIC ve RAW fotoğraflar (birebir kopyaları her dosya gibi bulunur) ve elle eklenmedikçe adı `takeout-*` olmayan `.tar.gz` dosyaları.
+- **Kapsam dışı:** Finder etiketleri, genişletilmiş öznitelikler, resource fork ve NTFS alternatif akışları gibi ek dosya bilgileri, Time Machine yedeklerinde arama, "küçük sürüm" aramasında HEIC ve RAW fotoğraflar (birebir kopyaları her dosya gibi bulunur) ve elle eklenmedikçe adı `takeout-*` olmayan `.tar.gz` dosyaları.
 - Diskteki çöp kutusu ve sistemin kendi dizin dosyaları atlanır, sonuçta bu belirtilir.
 
 ## Lisans
