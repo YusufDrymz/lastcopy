@@ -27,7 +27,6 @@ export default {
   "start.go": "Check {name}",
   "start.pick.source": "Which folder do you want to delete?",
   "start.pick.place": "Where should lastcopy look for copies?",
-  "start.nosource": "Pick a drive first.",
 
   "reject.same_disk": "Same physical disk. Erasing the drive would take these copies with it.",
   "reject.inside_source": "Part of what you want to erase.",

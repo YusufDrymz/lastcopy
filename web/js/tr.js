@@ -27,7 +27,6 @@ export default {
   "start.go": "Kontrol et: {name}",
   "start.pick.source": "Hangi klasörü silmek istiyorsun?",
   "start.pick.place": "lastcopy kopyaları nerede arasın?",
-  "start.nosource": "Önce bir disk seç.",
 
   "reject.same_disk": "Aynı fiziksel disk. Diski silersen bu kopyalar da gider.",
   "reject.inside_source": "Silmek istediğin yerin içinde.",
